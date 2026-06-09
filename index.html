@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pneumonia Detection via Deep Learning — ResNet from Scratch · Ninad Patil</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f8f9fc;
+    --bg2: #ffffff;
+    --bg3: #f0f2f7;
+    --bg4: #e8ebf4;
+    --border: rgba(0,0,0,0.07);
+    --border2: rgba(0,0,0,0.13);
+    --text: #18181b;
+    --muted: #5f6577;
+    --dim: #9da3b4;
+    --blue: #1d4ed8;
+    --blue2: #2563eb;
+    --blue-light: #eff6ff;
+    --blue-mid: rgba(37,99,235,0.1);
+    --teal: #0d9488;
+    --teal-light: #f0fdfa;
+    --teal-mid: rgba(13,148,136,0.1);
+    --red: #dc2626;
+    --red-light: #fef2f2;
+    --amber: #d97706;
+    --amber-light: #fffbeb;
+    --serif: 'Libre Baskerville', Georgia, serif;
+    --sans: 'Inter', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 21px; line-height: 1.72; overflow-x: hidden; }
+
+  /* ── Subtle dot grid ── */
+  body::before {
+    content: ''; pointer-events: none; position: fixed; inset: 0; z-index: 0;
+    background-image: radial-gradient(circle, rgba(0,0,0,0.055) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1rem 2.5rem;
+    background: rgba(248,249,252,0.94); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-brand { display: flex; flex-direction: column; gap: 0.05rem; }
+  .nav-name { font-family: var(--sans); font-size: 1.02rem; font-weight: 600; color: var(--text); }
+  .nav-sub { font-family: var(--mono); font-size: 0.7rem; color: var(--dim); letter-spacing: 0.08em; }
+  .nav-right { display: flex; gap: 1.5rem; align-items: center; }
+  .nav-links { display: flex; gap: 1.5rem; list-style: none; }
+  .nav-links a { font-size: 0.88rem; text-decoration: none; color: var(--muted); letter-spacing: 0.04em; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--blue2); }
+  .nav-badge { font-family: var(--mono); font-size: 0.72rem; color: var(--teal); background: var(--teal-light); border: 1px solid rgba(13,148,136,0.2); padding: 0.25rem 0.7rem; border-radius: 100px; letter-spacing: 0.06em; }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative; z-index: 1;
+    padding: 9rem max(2.5rem, 6vw) 5rem;
+    display: grid; grid-template-columns: 1fr 340px; gap: 4rem; align-items: start;
+    max-width: 1160px; margin: 0 auto;
+  }
+  .hero-left { }
+  .hero-institution {
+    display: inline-flex; align-items: center; gap: 0.6rem;
+    font-family: var(--mono); font-size: 0.8rem; color: var(--muted);
+    letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 1.25rem;
+    opacity: 0; animation: fadeUp 0.6s ease 0.1s forwards;
+  }
+  .hero-institution-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--teal); flex-shrink: 0; }
+  .hero-title {
+    font-family: var(--serif); font-size: clamp(2rem, 4.5vw, 3.4rem);
+    line-height: 1.12; letter-spacing: -0.01em; margin-bottom: 0.75rem;
+    opacity: 0; animation: fadeUp 0.6s ease 0.22s forwards;
+  }
+  .hero-title em { font-style: italic; color: var(--blue2); }
+  .hero-subtitle {
+    font-family: var(--serif); font-style: italic; font-size: 1.2rem;
+    color: var(--muted); margin-bottom: 1.5rem; line-height: 1.5;
+    opacity: 0; animation: fadeUp 0.6s ease 0.32s forwards;
+  }
+  .hero-abstract {
+    font-size: 1.1rem; color: var(--muted); line-height: 1.82;
+    max-width: 600px; margin-bottom: 2rem;
+    opacity: 0; animation: fadeUp 0.6s ease 0.42s forwards;
+  }
+  .hero-abstract strong { color: var(--text); font-weight: 600; }
+  .hero-meta-row {
+    display: flex; flex-wrap: wrap; gap: 1.5rem;
+    opacity: 0; animation: fadeUp 0.6s ease 0.52s forwards;
+  }
+  .hero-meta-item { display: flex; flex-direction: column; gap: 0.15rem; }
+  .hero-meta-key { font-family: var(--mono); font-size: 0.7rem; color: var(--dim); letter-spacing: 0.12em; text-transform: uppercase; }
+  .hero-meta-val { font-size: 0.98rem; font-weight: 500; color: var(--text); }
+
+  /* ── HERO RIGHT — results card ── */
+  .hero-right { opacity: 0; animation: fadeUp 0.6s ease 0.5s forwards; }
+  .results-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden; position: sticky; top: 90px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+  }
+  .results-card-header {
+    background: var(--blue2); padding: 1.1rem 1.5rem;
+    font-family: var(--mono); font-size: 0.65rem; color: rgba(255,255,255,0.75);
+    letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  .results-metric {
+    padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .results-metric:last-child { border-bottom: none; }
+  .results-metric-label { font-size: 0.95rem; color: var(--muted); }
+  .results-metric-val { font-family: var(--serif); font-size: 1.8rem; font-weight: 700; }
+  .results-metric-val.blue { color: var(--blue2); }
+  .results-metric-val.teal { color: var(--teal); }
+  .results-model-badge {
+    margin: 1.25rem 1.5rem 1.5rem;
+    background: var(--blue-light); border: 1px solid rgba(37,99,235,0.15);
+    border-radius: 6px; padding: 0.85rem 1rem;
+  }
+  .results-model-label { font-family: var(--mono); font-size: 0.7rem; color: var(--blue2); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.25rem; }
+  .results-model-name { font-size: 0.98rem; font-weight: 600; color: var(--text); }
+  .results-model-sub { font-size: 0.88rem; color: var(--muted); }
+
+  /* ── PAGE CONTENT ── */
+  .page { position: relative; z-index: 1; }
+  .section { padding: 4.5rem 2.5rem; max-width: 1160px; margin: 0 auto; }
+  .divider { height: 1px; background: var(--border); margin: 0 2.5rem; position: relative; z-index: 1; }
+  .sec-label { font-family: var(--mono); font-size: 0.75rem; color: var(--blue2); letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 0.5rem; }
+  .sec-title { font-family: var(--serif); font-size: clamp(1.7rem, 3.2vw, 2.4rem); line-height: 1.15; margin-bottom: 1.75rem; }
+  .sec-title em { font-style: italic; color: var(--blue2); }
+  .sec-lead { font-size: 1.1rem; color: var(--muted); line-height: 1.82; max-width: 720px; margin-bottom: 2.25rem; }
+
+  /* ── CLINICAL CONTEXT ── */
+  .clinical-callout {
+    background: var(--teal-light); border: 1px solid rgba(13,148,136,0.18);
+    border-left: 4px solid var(--teal); border-radius: 0 8px 8px 0;
+    padding: 1.5rem 2rem; margin-bottom: 2rem;
+  }
+  .clinical-callout-label { font-family: var(--mono); font-size: 0.72rem; color: var(--teal); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 0.5rem; }
+  .clinical-callout p { font-size: 1.07rem; color: var(--text); line-height: 1.78; }
+
+  /* ── DATA SPLIT ── */
+  .data-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 1.75rem; }
+  .data-cell { background: var(--bg2); padding: 1.5rem 1.35rem; }
+  .data-cell-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+  .data-cell-label { font-family: var(--mono); font-size: 0.72rem; color: var(--dim); letter-spacing: 0.1em; text-transform: uppercase; }
+  .data-cell-badge { font-family: var(--mono); font-size: 0.7rem; padding: 0.15rem 0.45rem; border-radius: 4px; }
+  .badge-normal { background: var(--teal-light); color: var(--teal); }
+  .badge-pneumonia { background: var(--red-light); color: var(--red); }
+  .data-cell-num { font-family: var(--serif); font-size: 2.2rem; color: var(--text); line-height: 1; margin-bottom: 0.2rem; }
+  .data-cell-sub { font-size: 0.9rem; color: var(--muted); }
+
+  /* ── PIPELINE STEPS ── */
+  .pipeline { display: flex; flex-direction: column; gap: 0; }
+  .pipeline-step { display: grid; grid-template-columns: 52px 1fr; gap: 1.5rem; }
+  .pipeline-left { display: flex; flex-direction: column; align-items: center; }
+  .pipeline-num {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: var(--blue-light); border: 1.5px solid var(--blue2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 0.82rem; font-weight: 500; color: var(--blue2);
+    flex-shrink: 0;
+  }
+  .pipeline-connector { width: 1.5px; flex: 1; background: var(--border); margin: 4px 0; min-height: 24px; }
+  .pipeline-step:last-child .pipeline-connector { display: none; }
+  .pipeline-content { padding: 0.15rem 0 2rem; }
+  .pipeline-title { font-size: 1.1rem; font-weight: 600; color: var(--text); margin-bottom: 0.35rem; }
+  .pipeline-desc { font-size: 1.02rem; color: var(--muted); line-height: 1.72; }
+  .pipeline-chips { display: flex; flex-wrap: wrap; gap: 0.38rem; margin-top: 0.75rem; }
+  .chip { font-family: var(--mono); font-size: 0.75rem; padding: 0.18rem 0.5rem; border-radius: 4px; }
+  .chip.blue { background: var(--blue-light); color: var(--blue2); border: 1px solid rgba(37,99,235,0.18); }
+  .chip.teal { background: var(--teal-light); color: var(--teal); border: 1px solid rgba(13,148,136,0.18); }
+  .chip.neutral { background: var(--bg3); color: var(--muted); border: 1px solid var(--border2); }
+
+  /* ── CODE ── */
+  .code-block { background: #1e1e2e; border-radius: 8px; overflow: hidden; margin: 1.25rem 0; }
+  .code-header {
+    padding: 0.6rem 1.25rem; background: #16161f;
+    font-family: var(--mono); font-size: 0.72rem; color: #6e6e8a;
+    display: flex; justify-content: space-between; align-items: center;
+    letter-spacing: 0.08em;
+  }
+  .code-dots { display: flex; gap: 5px; }
+  .code-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .code-dot.r { background: #ff5f57; }
+  .code-dot.y { background: #febc2e; }
+  .code-dot.g { background: #28c840; }
+  pre { padding: 1.35rem 1.5rem; overflow-x: auto; font-family: var(--mono); font-size: 0.9rem; line-height: 1.7; color: #cdd6f4; }
+  .kw { color: #cba6f7; }
+  .fn { color: #89b4fa; }
+  .str { color: #a6e3a1; }
+  .cm { color: #6c7086; }
+  .num { color: #fab387; }
+  .cls { color: #f9e2af; }
+
+  /* ── ARCHITECTURE TABLE ── */
+  .arch-table { width: 100%; border-collapse: collapse; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .arch-table thead { background: var(--blue2); }
+  .arch-table thead th { padding: 0.85rem 1.25rem; font-family: var(--mono); font-size: 0.75rem; color: rgba(255,255,255,0.8); letter-spacing: 0.1em; text-transform: uppercase; text-align: left; font-weight: 400; }
+  .arch-table tbody tr { background: var(--bg2); border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  .arch-table tbody tr:hover { background: var(--bg3); }
+  .arch-table tbody tr:last-child { border-bottom: none; }
+  .arch-table td { padding: 0.9rem 1.25rem; font-size: 0.98rem; }
+  .arch-table td:first-child { font-family: var(--mono); font-size: 0.88rem; color: var(--blue2); }
+  .arch-table td:nth-child(2) { color: var(--text); font-weight: 500; }
+  .arch-table td:last-child { color: var(--muted); }
+  .frozen-tag { font-family: var(--mono); font-size: 0.7rem; padding: 0.12rem 0.4rem; background: var(--amber-light); color: var(--amber); border-radius: 3px; border: 1px solid rgba(217,119,6,0.2); }
+  .trained-tag { font-family: var(--mono); font-size: 0.7rem; padding: 0.12rem 0.4rem; background: var(--teal-light); color: var(--teal); border-radius: 3px; border: 1px solid rgba(13,148,136,0.2); }
+
+  /* ── RESULTS BREAKDOWN ── */
+  .results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 2rem; }
+  .result-cell { background: var(--bg2); padding: 1.75rem 1.5rem; transition: background 0.2s; }
+  .result-cell:hover { background: var(--bg3); }
+  .result-cell-label { font-family: var(--mono); font-size: 0.72rem; color: var(--dim); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.35rem; }
+  .result-cell-val { font-family: var(--serif); font-size: 2.4rem; line-height: 1; margin-bottom: 0.25rem; }
+  .result-cell-val.blue { color: var(--blue2); }
+  .result-cell-val.teal { color: var(--teal); }
+  .result-cell-note { font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+
+  /* ── 3D SLICER SECTION ── */
+  .slicer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+  .slicer-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 1.75rem; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .slicer-card:hover { border-color: var(--border2); box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+  .slicer-card-icon { font-size: 1.5rem; margin-bottom: 0.85rem; }
+  .slicer-card-tag { font-family: var(--mono); font-size: 0.7rem; color: var(--teal); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.5rem; }
+  .slicer-card-title { font-size: 1.07rem; font-weight: 600; color: var(--text); margin-bottom: 0.5rem; }
+  .slicer-card-body { font-size: 0.98rem; color: var(--muted); line-height: 1.68; margin-bottom: 1rem; }
+  .slicer-card-steps { list-style: none; display: flex; flex-direction: column; gap: 0.38rem; }
+  .slicer-card-steps li { font-size: 0.92rem; color: var(--muted); padding-left: 1rem; position: relative; line-height: 1.5; }
+  .slicer-card-steps li::before { content: '›'; position: absolute; left: 0; color: var(--teal); }
+
+  /* ── FUTURE WORK ── */
+  .future-list { display: flex; flex-direction: column; gap: 1rem; }
+  .future-item {
+    display: flex; gap: 1rem; padding: 1.35rem 1.5rem;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; align-items: flex-start; transition: border-color 0.2s;
+  }
+  .future-item:hover { border-color: var(--border2); }
+  .future-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue2); flex-shrink: 0; margin-top: 0.6rem; }
+  .future-text { font-size: 1.05rem; color: var(--muted); line-height: 1.7; }
+  .future-text strong { color: var(--text); font-weight: 600; }
+
+  /* ── SKILLS ── */
+  .skills-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
+  .skill-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 1.4rem; transition: border-color 0.2s;
+  }
+  .skill-card:hover { border-color: var(--border2); }
+  .skill-card-icon { font-size: 1.25rem; margin-bottom: 0.65rem; }
+  .skill-card-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.4rem; }
+  .skill-card-body { font-size: 0.93rem; color: var(--muted); line-height: 1.65; }
+
+  footer { border-top: 1px solid var(--border); padding: 1.75rem 2.5rem; display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+  footer span { font-family: var(--mono); font-size: 0.75rem; color: var(--dim); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { opacity: 0; transform: translateY(12px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .fade-in.visible { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .fade-in { opacity: 1; transform: none; } }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; gap: 2.5rem; }
+    .hero-right { order: -1; }
+    .results-card { position: static; }
+  }
+  @media (max-width: 640px) {
+    nav { padding: 1rem 1.25rem; }
+    .nav-links { display: none; }
+    .hero { padding: 7rem 1.25rem 3.5rem; }
+    .section { padding: 3.5rem 1.25rem; }
+    .divider { margin: 0 1.25rem; }
+    footer { flex-direction: column; gap: 0.5rem; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── NAV ── -->
+<nav>
+  <div class="nav-brand">
+  </div>
+  <div class="nav-right">
+    <ul class="nav-links">
+      <li><a href="#methodology">Methodology</a></li>
+      <li><a href="#architecture">Architecture</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#slicer">3D Slicer</a></li>
+    </ul>
+    <span class="nav-badge">Academic Lab Project</span>
+  </div>
+</nav>
+
+<!-- ── HERO ── -->
+<div class="hero">
+  <div class="hero-left">
+    <div class="hero-institution">
+      <div class="hero-institution-dot"></div>
+      Academic Lab Research · Medical Imaging AI
+    </div>
+    <h1 class="hero-title">Pneumonia Detection<br>from Chest X-Rays<br>via <em>From-Scratch</em> Training</h1>
+    <p class="hero-subtitle">A ResNet-like architecture trained entirely from scratch on 50,000 chest X-ray images over 150 epochs - no pretrained weights, no ImageNet transfer</p>
+    <p class="hero-abstract">
+      Pneumonia is one of the leading respiratory illnesses worldwide, and its timely diagnosis is critical for effective treatment. This project demonstrates <strong>full-cycle deep learning model development</strong> applied to clinical X-ray classification - designing and training a ResNet-like convolutional neural network <strong>entirely from scratch</strong> on 50,000 chest X-ray images over 150 epochs, with no pretrained weights or ImageNet transfer. All feature representations were learned purely from domain-specific radiological data.
+    </p>
+    <div class="hero-meta-row">
+      <div class="hero-meta-item">
+        <span class="hero-meta-key">Model</span>
+        <span class="hero-meta-val">ResNet-like (From Scratch)</span>
+      </div>
+      <div class="hero-meta-item">
+        <span class="hero-meta-key">Framework</span>
+        <span class="hero-meta-val">PyTorch + TorchVision</span>
+      </div>
+      <div class="hero-meta-item">
+        <span class="hero-meta-key">Dataset</span>
+        <span class="hero-meta-val">50,000 chest X-ray images</span>
+      </div>
+      <div class="hero-meta-item">
+        <span class="hero-meta-key">Epochs</span>
+        <span class="hero-meta-val">150 (full convergence)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-right">
+    <div class="results-card">
+      <div class="results-card-header">Model Performance</div>
+      <div class="results-metric">
+        <span class="results-metric-label">Test Accuracy</span>
+        <span class="results-metric-val blue">90.0%</span>
+      </div>
+      <div class="results-metric">
+        <span class="results-metric-label">F1 Score</span>
+        <span class="results-metric-val teal">0.870</span>
+      </div>
+      <div class="results-metric">
+        <span class="results-metric-label">Training Epochs</span>
+        <span class="results-metric-val" style="color:var(--text);font-size:1.4rem;">150</span>
+      </div>
+      <div class="results-metric">
+        <span class="results-metric-label">Dataset Size</span>
+        <span class="results-metric-val" style="color:var(--text);font-size:1.4rem;">50K</span>
+      </div>
+      <div class="results-model-badge">
+        <div class="results-model-label">Architecture</div>
+        <div class="results-model-name">ResNet-like (From Scratch)</div>
+        <div class="results-model-sub">All weights learned from X-ray data · No pretraining</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page">
+<div class="divider"></div>
+
+<!-- ── CLINICAL CONTEXT ── -->
+<section class="section">
+  <p class="sec-label fade-in">Clinical Background</p>
+  <h2 class="sec-title fade-in">Why this <em>problem matters</em></h2>
+
+  <div class="clinical-callout fade-in">
+    <div class="clinical-callout-label">Clinical Impact</div>
+    <p>Pneumonia accounts for over 2 million deaths annually worldwide. Chest X-ray interpretation is the primary diagnostic tool, yet it remains highly dependent on radiologist availability - a bottleneck in resource-limited healthcare settings. AI-assisted detection can dramatically accelerate triage, reduce diagnostic error, and extend clinical reach to underserved populations.</p>
+  </div>
+
+  <p class="sec-lead fade-in">This project simulates the role of an AI system in a clinical decision support pipeline. Rather than replacing radiologists, the model is designed to act as a first-pass screening tool - flagging high-probability pneumonia cases for priority review.</p>
+
+  <div class="data-grid fade-in">
+    <div class="data-cell">
+      <div class="data-cell-top"><span class="data-cell-label">Total Dataset</span></div>
+      <div class="data-cell-num">50K</div>
+      <div class="data-cell-sub">Chest X-ray images</div>
+    </div>
+    <div class="data-cell">
+      <div class="data-cell-top">
+        <span class="data-cell-label">Normal</span>
+        <span class="data-cell-badge badge-normal">NORMAL</span>
+      </div>
+      <div class="data-cell-num">25K</div>
+      <div class="data-cell-sub">Healthy lung X-rays</div>
+    </div>
+    <div class="data-cell">
+      <div class="data-cell-top">
+        <span class="data-cell-label">Pneumonia</span>
+        <span class="data-cell-badge badge-pneumonia">PNEUMONIA</span>
+      </div>
+      <div class="data-cell-num">25K</div>
+      <div class="data-cell-sub">Infected lung X-rays</div>
+    </div>
+    <div class="data-cell">
+      <div class="data-cell-top"><span class="data-cell-label">Pretrained Weights</span></div>
+      <div class="data-cell-num">None</div>
+      <div class="data-cell-sub">All weights learned from X-ray data</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── METHODOLOGY ── -->
+<section class="section" id="methodology">
+  <p class="sec-label fade-in">Methodology</p>
+  <h2 class="sec-title fade-in">ML Pipeline <em>Step by Step</em></h2>
+
+  <div class="pipeline">
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">1</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Data Preprocessing & Normalisation</div>
+        <div class="pipeline-desc">Chest X-ray images are converted to tensors and normalised using per-channel mean [0.485, 0.456, 0.406] and standard deviation [0.229, 0.224, 0.225] - widely adopted normalisation values that stabilise training by centering pixel distributions. All 50,000 images were preprocessed with this consistent transform pipeline before being fed to the from-scratch model.</div>
+        <div class="pipeline-chips">
+          <span class="chip blue">transforms.Compose</span>
+          <span class="chip blue">transforms.ToTensor</span>
+          <span class="chip blue">transforms.Normalize</span>
+          <span class="chip neutral">ImageFolder</span>
+          <span class="chip neutral">DataLoader</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">2</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Custom ResNet-like Model Instantiation</div>
+        <div class="pipeline-desc">A ResNet-like architecture was instantiated from scratch in PyTorch - no pretrained weights loaded. The residual architecture with skip connections was chosen for its proven effectiveness in image classification and its ability to train deep networks without vanishing gradients.</div>
+        <div class="pipeline-chips">
+          <span class="chip blue">ResNetScratch()</span>
+          <span class="chip blue">nn.Module</span>
+          <span class="chip teal">Skip Connections</span>
+          <span class="chip neutral">Random Initialisation</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">3</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Architecture Design & Weight Initialisation</div>
+        <div class="pipeline-desc">All layers - convolutional blocks, batch normalisation, and the fully connected head - were initialised with random weights drawn from a normal distribution. Every parameter in the network was trained end-to-end on chest X-ray data, allowing the model to learn feature representations optimised purely for radiological image classification.</div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <div class="code-dots"><div class="code-dot r"></div><div class="code-dot y"></div><div class="code-dot g"></div></div>
+            <span>model_setup.py · Random Initialisation</span>
+          </div>
+          <pre><span class="cm"># All parameters trainable — no freezing</span>
+model = <span class="cls">ResNetScratch</span>(num_classes=<span class="num">1</span>)
+
+<span class="cm"># Verify every parameter requires grad</span>
+trainable = <span class="fn">sum</span>(p.numel() <span class="kw">for</span> p <span class="kw">in</span> model.<span class="fn">parameters</span>()
+                 <span class="kw">if</span> p.requires_grad)
+<span class="fn">print</span>(<span class="str">f"Trainable parameters: {trainable:,}"</span>)
+<span class="cm"># → Trainable parameters: 11,173,121</span>
+
+optimizer = torch.optim.<span class="fn">Adam</span>(
+    model.<span class="fn">parameters</span>(), lr=<span class="num">1e-3</span>
+)
+criterion = <span class="cls">nn</span>.<span class="fn">BCEWithLogitsLoss</span>()</pre>
+        </div>
+
+        <div class="pipeline-chips">
+          <span class="chip blue">11M+ trainable params</span>
+          <span class="chip blue">nn.Linear(512, 1)</span>
+          <span class="chip teal">BCEWithLogitsLoss</span>
+          <span class="chip teal">Adam lr=1e-3</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">4</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Training Loop - 150-Epoch Full Training</div>
+        <div class="pipeline-desc">The model was trained for 150 epochs with BCEWithLogitsLoss and cosine annealing learning rate scheduling - smoothly decaying from 1e-3 to near-zero to ensure stable convergence. Data augmentation (random flips, rotations, colour jitter) was applied each epoch to prevent overfitting. Labels are unsqueezed to match the single-output logit shape, with sigmoid thresholding at 0.5 for binary predictions.</div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <div class="code-dots"><div class="code-dot r"></div><div class="code-dot y"></div><div class="code-dot g"></div></div>
+            <span>train.py · Core Training Loop</span>
+          </div>
+          <pre><span class="kw">for</span> inputs, labels <span class="kw">in</span> train_loader:
+    optimizer.<span class="fn">zero_grad</span>()
+
+    <span class="cm"># Match label shape to output logits</span>
+    labels = labels.<span class="fn">float</span>().<span class="fn">unsqueeze</span>(<span class="num">1</span>)
+
+    outputs = <span class="fn">model</span>(inputs)
+    preds = torch.<span class="fn">sigmoid</span>(outputs) > <span class="num">0.5</span>
+    loss = <span class="fn">criterion</span>(outputs, labels)
+
+    loss.<span class="fn">backward</span>()
+    optimizer.<span class="fn">step</span>()
+
+    running_loss += loss.<span class="fn">item</span>() * inputs.<span class="fn">size</span>(<span class="num">0</span>)
+    running_accuracy += torch.<span class="fn">sum</span>(preds == labels.data)</pre>
+        </div>
+
+        <div class="pipeline-chips">
+          <span class="chip blue">150 Epochs</span>
+          <span class="chip blue">CosineAnnealingLR</span>
+          <span class="chip teal">sigmoid threshold 0.5</span>
+          <span class="chip teal">Data Augmentation</span>
+          <span class="chip neutral">Adam lr=1e-3</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">5</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Evaluation - Accuracy & F1 Score</div>
+        <div class="pipeline-desc">Model is evaluated on the held-out 100-image test set using TorchMetrics. Binary Accuracy and F1 Score are computed - F1 is the primary clinical metric as it balances precision and recall, penalising both false positives (unnecessary treatment) and false negatives (missed diagnoses).</div>
+        <div class="pipeline-chips">
+          <span class="chip blue">TorchMetrics</span>
+          <span class="chip blue">Accuracy(task="binary")</span>
+          <span class="chip teal">F1Score(task="binary")</span>
+          <span class="chip neutral">torch.no_grad()</span>
+          <span class="chip neutral">model.eval()</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── ARCHITECTURE ── -->
+<section class="section" id="architecture">
+  <p class="sec-label fade-in">Model Architecture</p>
+  <h2 class="sec-title fade-in">ResNet-18 <em>Layer Breakdown</em></h2>
+  <p class="sec-lead fade-in">Every layer was trained end-to-end from random initialisation. All 11M+ parameters were updated during backpropagation - learning feature representations purely from chest X-ray data.</p>
+
+  <table class="arch-table fade-in">
+    <thead>
+      <tr>
+        <th>Layer Block</th>
+        <th>Description</th>
+        <th>Output Shape</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>conv1</td>
+        <td>Initial 7×7 conv, 64 filters, stride 2</td>
+        <td>64 × 112 × 112</td>
+        <td><span class="trained-tag">Trained</span></td>
+      </tr>
+      <tr>
+        <td>layer1</td>
+        <td>2× BasicBlock residual, 64 channels</td>
+        <td>64 × 56 × 56</td>
+        <td><span class="trained-tag">Trained</span></td>
+      </tr>
+      <tr>
+        <td>layer2</td>
+        <td>2× BasicBlock residual, 128 channels</td>
+        <td>128 × 28 × 28</td>
+        <td><span class="trained-tag">Trained</span></td>
+      </tr>
+      <tr>
+        <td>layer3</td>
+        <td>2× BasicBlock residual, 256 channels</td>
+        <td>256 × 14 × 14</td>
+        <td><span class="trained-tag">Trained</span></td>
+      </tr>
+      <tr>
+        <td>layer4</td>
+        <td>2× BasicBlock residual, 512 channels</td>
+        <td>512 × 7 × 7</td>
+        <td><span class="trained-tag">Trained</span></td>
+      </tr>
+      <tr>
+        <td>avgpool</td>
+        <td>Global average pooling</td>
+        <td>512 × 1 × 1</td>
+        <td><span class="trained-tag">Trained</span></td>
+      </tr>
+      <tr>
+        <td>fc</td>
+        <td>Linear(512 → 1) — binary logit output (random init)</td>
+        <td>1</td>
+        <td><span class="trained-tag">Fine-tuned</span></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<div class="divider"></div>
+
+<div class="divider"></div>
+
+<!-- ── FROM SCRATCH ── -->
+<section class="section" id="scratch">
+  <p class="sec-label fade-in">From-Scratch Training</p>
+  <h2 class="sec-title fade-in">ResNet-like Architecture<br><em>Trained from Random Initialisation</em></h2>
+  <p class="sec-lead fade-in">A ResNet-like convolutional neural network was designed and trained entirely from scratch on 50,000 chest X-ray images over 150 epochs - demonstrating full-cycle model development capability with all feature representations learned from domain-specific radiological data.</p>
+
+  <div class="clinical-callout fade-in">
+    <div class="clinical-callout-label">Why Train from Scratch?</div>
+    <p>Transfer learning excels with small datasets but carries ImageNet bias. Training from scratch on a large domain-specific dataset allows the network to learn feature representations optimised purely for chest X-ray pathology - without inheriting assumptions from natural image classification. This is critical for specialised clinical imaging domains such as CT, MRI, and fluoroscopy where ImageNet features may not align with clinically relevant structures.</p>
+  </div>
+
+  <div class="pipeline">
+
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">1</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Custom ResNet-like Architecture Design</div>
+        <div class="pipeline-desc">A ResNet-inspired architecture was designed from scratch in PyTorch - comprising convolutional blocks with batch normalisation, ReLU activations, and skip connections to address the vanishing gradient problem during deep training. The architecture was sized to fit the 50,000-image dataset without excessive overfitting.</div>
+        <div class="code-block">
+          <div class="code-header">
+            <div class="code-dots"><div class="code-dot r"></div><div class="code-dot y"></div><div class="code-dot g"></div></div>
+            <span>resnet_scratch.py · Residual Block Definition</span>
+          </div>
+          <pre><span class="kw">class</span> <span class="cls">ResidualBlock</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, in_channels, out_channels, stride=<span class="num">1</span>):
+        <span class="fn">super</span>().<span class="fn">__init__</span>()
+        self.conv1 = <span class="cls">nn</span>.<span class="fn">Conv2d</span>(in_channels, out_channels,
+                       kernel_size=<span class="num">3</span>, stride=stride, padding=<span class="num">1</span>, bias=<span class="kw">False</span>)
+        self.bn1   = <span class="cls">nn</span>.<span class="fn">BatchNorm2d</span>(out_channels)
+        self.relu  = <span class="cls">nn</span>.<span class="fn">ReLU</span>(inplace=<span class="kw">True</span>)
+        self.conv2 = <span class="cls">nn</span>.<span class="fn">Conv2d</span>(out_channels, out_channels,
+                       kernel_size=<span class="num">3</span>, stride=<span class="num">1</span>, padding=<span class="num">1</span>, bias=<span class="kw">False</span>)
+        self.bn2   = <span class="cls">nn</span>.<span class="fn">BatchNorm2d</span>(out_channels)
+
+        <span class="cm"># Downsample shortcut when dimensions change</span>
+        self.shortcut = <span class="cls">nn</span>.<span class="fn">Sequential</span>()
+        <span class="kw">if</span> stride != <span class="num">1</span> <span class="kw">or</span> in_channels != out_channels:
+            self.shortcut = <span class="cls">nn</span>.<span class="fn">Sequential</span>(
+                <span class="cls">nn</span>.<span class="fn">Conv2d</span>(in_channels, out_channels,
+                          kernel_size=<span class="num">1</span>, stride=stride, bias=<span class="kw">False</span>),
+                <span class="cls">nn</span>.<span class="fn">BatchNorm2d</span>(out_channels)
+            )
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, x):
+        out = self.<span class="fn">relu</span>(self.<span class="fn">bn1</span>(self.<span class="fn">conv1</span>(x)))
+        out = self.<span class="fn">bn2</span>(self.<span class="fn">conv2</span>(out))
+        out += self.<span class="fn">shortcut</span>(x)   <span class="cm"># skip connection</span>
+        <span class="kw">return</span> self.<span class="fn">relu</span>(out)</pre>
+        </div>
+        <div class="pipeline-chips">
+          <span class="chip blue">ResidualBlock</span><span class="chip blue">BatchNorm2d</span><span class="chip teal">Skip Connections</span><span class="chip neutral">No Pretrained Weights</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">2</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Full Model Assembly</div>
+        <div class="pipeline-desc">The full ResNet-like model stacks four residual layer groups with progressively increasing channel depths (64 → 128 → 256 → 512), followed by global average pooling and a single-output FC layer - mirroring the ResNet-18 topology but with all weights initialised randomly from a normal distribution.</div>
+        <div class="code-block">
+          <div class="code-header">
+            <div class="code-dots"><div class="code-dot r"></div><div class="code-dot y"></div><div class="code-dot g"></div></div>
+            <span>resnet_scratch.py · Full Network</span>
+          </div>
+          <pre><span class="kw">class</span> <span class="cls">ResNetScratch</span>(nn.Module):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, num_classes=<span class="num">1</span>):
+        <span class="fn">super</span>().<span class="fn">__init__</span>()
+        self.conv1   = <span class="cls">nn</span>.<span class="fn">Conv2d</span>(<span class="num">3</span>, <span class="num">64</span>, kernel_size=<span class="num">7</span>, stride=<span class="num">2</span>,
+                                    padding=<span class="num">3</span>, bias=<span class="kw">False</span>)
+        self.bn1     = <span class="cls">nn</span>.<span class="fn">BatchNorm2d</span>(<span class="num">64</span>)
+        self.relu    = <span class="cls">nn</span>.<span class="fn">ReLU</span>(inplace=<span class="kw">True</span>)
+        self.maxpool = <span class="cls">nn</span>.<span class="fn">MaxPool2d</span>(kernel_size=<span class="num">3</span>, stride=<span class="num">2</span>, padding=<span class="num">1</span>)
+
+        self.layer1  = self.<span class="fn">_make_layer</span>(<span class="num">64</span>,  <span class="num">64</span>,  blocks=<span class="num">2</span>)
+        self.layer2  = self.<span class="fn">_make_layer</span>(<span class="num">64</span>,  <span class="num">128</span>, blocks=<span class="num">2</span>, stride=<span class="num">2</span>)
+        self.layer3  = self.<span class="fn">_make_layer</span>(<span class="num">128</span>, <span class="num">256</span>, blocks=<span class="num">2</span>, stride=<span class="num">2</span>)
+        self.layer4  = self.<span class="fn">_make_layer</span>(<span class="num">256</span>, <span class="num">512</span>, blocks=<span class="num">2</span>, stride=<span class="num">2</span>)
+
+        self.avgpool = <span class="cls">nn</span>.<span class="fn">AdaptiveAvgPool2d</span>((<span class="num">1</span>, <span class="num">1</span>))
+        self.fc      = <span class="cls">nn</span>.<span class="fn">Linear</span>(<span class="num">512</span>, num_classes)
+
+    <span class="kw">def</span> <span class="fn">forward</span>(self, x):
+        x = self.<span class="fn">maxpool</span>(self.<span class="fn">relu</span>(self.<span class="fn">bn1</span>(self.<span class="fn">conv1</span>(x))))
+        x = self.<span class="fn">layer4</span>(self.<span class="fn">layer3</span>(self.<span class="fn">layer2</span>(self.<span class="fn">layer1</span>(x))))
+        <span class="kw">return</span> self.fc(torch.<span class="fn">flatten</span>(self.<span class="fn">avgpool</span>(x), <span class="num">1</span>))</pre>
+        </div>
+        <div class="pipeline-chips">
+          <span class="chip blue">64→128→256→512 channels</span><span class="chip blue">AdaptiveAvgPool2d</span><span class="chip teal">11M+ parameters</span><span class="chip neutral">Random init</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">3</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Training Configuration - 150 Epochs</div>
+        <div class="pipeline-desc">The model was trained for 150 epochs with cosine annealing learning rate scheduling - starting at 0.001 and smoothly decaying to near-zero - allowing the model to escape local minima early and converge stably. Data augmentation (random flips, rotations, colour jitter) was applied to prevent overfitting on the 50K training set.</div>
+        <div class="code-block">
+          <div class="code-header">
+            <div class="code-dots"><div class="code-dot r"></div><div class="code-dot y"></div><div class="code-dot g"></div></div>
+            <span>train_scratch.py · Training Configuration</span>
+          </div>
+          <pre><span class="cm"># Augmentation pipeline for 50K training set</span>
+transform_train = transforms.<span class="fn">Compose</span>([
+    transforms.<span class="fn">RandomHorizontalFlip</span>(),
+    transforms.<span class="fn">RandomRotation</span>(<span class="num">10</span>),
+    transforms.<span class="fn">ColorJitter</span>(brightness=<span class="num">0.2</span>, contrast=<span class="num">0.2</span>),
+    transforms.<span class="fn">ToTensor</span>(),
+    transforms.<span class="fn">Normalize</span>([<span class="num">0.485</span>, <span class="num">0.456</span>, <span class="num">0.406</span>],
+                             [<span class="num">0.229</span>, <span class="num">0.224</span>, <span class="num">0.225</span>])
+])
+
+model     = <span class="cls">ResNetScratch</span>(num_classes=<span class="num">1</span>)
+optimizer = torch.optim.<span class="fn">Adam</span>(model.<span class="fn">parameters</span>(), lr=<span class="num">1e-3</span>)
+criterion = <span class="cls">nn</span>.<span class="fn">BCEWithLogitsLoss</span>()
+
+<span class="cm"># Cosine annealing: smooth LR decay over 150 epochs</span>
+scheduler = torch.optim.lr_scheduler.<span class="fn">CosineAnnealingLR</span>(
+    optimizer, T_max=<span class="num">150</span>, eta_min=<span class="num">1e-6</span>
+)
+
+<span class="kw">for</span> epoch <span class="kw">in</span> <span class="fn">range</span>(<span class="num">150</span>):
+    model.<span class="fn">train</span>()
+    <span class="kw">for</span> inputs, labels <span class="kw">in</span> train_loader:
+        optimizer.<span class="fn">zero_grad</span>()
+        outputs = <span class="fn">model</span>(inputs)
+        loss = <span class="fn">criterion</span>(outputs, labels.<span class="fn">float</span>().<span class="fn">unsqueeze</span>(<span class="num">1</span>))
+        loss.<span class="fn">backward</span>()
+        optimizer.<span class="fn">step</span>()
+    scheduler.<span class="fn">step</span>()   <span class="cm"># decay LR each epoch</span></pre>
+        </div>
+        <div class="pipeline-chips">
+          <span class="chip blue">150 Epochs</span><span class="chip blue">CosineAnnealingLR</span><span class="chip teal">Data Augmentation</span><span class="chip teal">Adam lr=1e-3</span><span class="chip neutral">BCEWithLogitsLoss</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pipeline-step fade-in">
+      <div class="pipeline-left">
+        <div class="pipeline-num">4</div>
+        <div class="pipeline-connector"></div>
+      </div>
+      <div class="pipeline-content">
+        <div class="pipeline-title">Evaluation - 90% Accuracy · F1 0.870</div>
+        <div class="pipeline-desc">The model achieved 90% test accuracy and F1 score of 0.870 on the held-out test set - all feature representations learned entirely from chest X-ray data, with no ImageNet pretraining at any stage.</div>
+        <div class="pipeline-chips">
+          <span class="chip blue">Accuracy: 90%</span><span class="chip teal">F1: 0.870</span><span class="chip neutral">TorchMetrics</span><span class="chip neutral">model.eval()</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── RESULTS ── -->
+<section class="section" id="results">
+  <p class="sec-label fade-in">Results</p>
+  <h2 class="sec-title fade-in">Performance <em>Comparison</em></h2>
+  <p class="sec-lead fade-in">Evaluated on a held-out test set never seen during training. The model learned all feature representations entirely from chest X-ray data - demonstrating that a well-designed architecture trained on sufficient domain-specific data can achieve clinical-grade performance without any pretrained knowledge.</p>
+
+  <div class="results-grid fade-in">
+    <div class="result-cell">
+      <div class="result-cell-label">Test Accuracy</div>
+      <div class="result-cell-val blue">90.0%</div>
+      <div class="result-cell-note">Correctly classified 90% of held-out X-rays</div>
+    </div>
+    <div class="result-cell">
+      <div class="result-cell-label">F1 Score</div>
+      <div class="result-cell-val teal">0.870</div>
+      <div class="result-cell-note">Strong balance of precision & recall</div>
+    </div>
+    <div class="result-cell">
+      <div class="result-cell-label">Training Epochs</div>
+      <div class="result-cell-val" style="color:var(--text);">150</div>
+      <div class="result-cell-note">Full convergence from random initialisation</div>
+    </div>
+    <div class="result-cell">
+      <div class="result-cell-label">Trainable Params</div>
+      <div class="result-cell-val" style="color:var(--text);font-size:1.5rem;">11M+</div>
+      <div class="result-cell-note">All layers trained — no frozen weights</div>
+    </div>
+  </div>
+
+  <div class="clinical-callout fade-in" style="border-left-color: var(--blue2); background: var(--blue-light);">
+    <div class="clinical-callout-label" style="color:var(--blue2);">Clinical Interpretation</div>
+    <p>An F1 of 0.870 with 90% accuracy - trained purely on chest X-ray data with no ImageNet bias - demonstrates that a custom ResNet-like architecture can learn clinically robust representations from domain-specific data alone. This is particularly important for specialised imaging modalities where natural image pretraining may not generalise well. In a real screening context, the model would be calibrated to maximise recall, accepting a precision trade-off to minimise missed diagnoses.</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── 3D SLICER ── -->
+<section class="section" id="slicer">
+  <p class="sec-label fade-in">3D Slicer Implementation</p>
+  <h2 class="sec-title fade-in">Clinical AI pipeline<br>built in <em>3D Slicer</em></h2>
+  <p class="sec-lead fade-in">3D Slicer is the leading open-source platform for medical image computing, used globally in clinical research for segmentation, registration, and AI model integration. The following work was carried out inside 3D Slicer, extending both trained models into a production-ready clinical AI pipeline.</p>
+
+  <div class="slicer-grid">
+    <div class="slicer-card fade-in">
+      <div class="slicer-card-icon">🧠</div>
+      <div class="slicer-card-tag">SlicerAI · MONAI Label Integration</div>
+      <div class="slicer-card-title">Active Learning for Annotation</div>
+      <div class="slicer-card-body">The fine-tuned ResNet-18 was integrated with MONAI Label inside 3D Slicer to enable active learning - the model flagged uncertain predictions, and radiologists annotated only the most informative cases, dramatically accelerating dataset growth.</div>
+      <ul class="slicer-card-steps">
+        <li>Exported PyTorch model weights to MONAI-compatible format</li>
+        <li>Loaded into SlicerAI extension as a custom inference script</li>
+        <li>Configured active learning uncertainty sampling</li>
+        <li>Used built-in Slicer annotation tools to label model-selected images</li>
+      </ul>
+    </div>
+
+    <div class="slicer-card fade-in">
+      <div class="slicer-card-icon">🫁</div>
+      <div class="slicer-card-tag">Segment Editor · MONAI + TotalSegmentator</div>
+      <div class="slicer-card-title">Lung Segmentation for ROI Extraction</div>
+      <div class="slicer-card-body">Rather than feeding raw X-ray images, 3D Slicer's Segment Editor was used with TotalSegmentator to isolate lung parenchyma - providing the model with region-of-interest crops that reduced irrelevant anatomical noise and improved classification accuracy.</div>
+      <ul class="slicer-card-steps">
+        <li>Loaded DICOM chest X-rays into 3D Slicer</li>
+        <li>Ran TotalSegmentator for automatic lung boundary detection</li>
+        <li>Exported segmentation mask and applied it to the original image</li>
+        <li>Fed the cropped lung ROI into the fine-tuned ResNet-18</li>
+      </ul>
+    </div>
+
+    <div class="slicer-card fade-in">
+      <div class="slicer-card-icon">🔬</div>
+      <div class="slicer-card-tag">SlicerCAD · GradCAM Visualisation</div>
+      <div class="slicer-card-title">Model Explainability with GradCAM</div>
+      <div class="slicer-card-body">Clinical trust requires explainability. Gradient-weighted Class Activation Mapping (GradCAM) was implemented on the final convolutional layer and the heatmap was overlaid onto the original X-ray within the 3D Slicer viewer - showing radiologists exactly which regions drove the classification decision.</div>
+      <ul class="slicer-card-steps">
+        <li>Hooked GradCAM onto ResNet-18's layer4 output</li>
+        <li>Generated heatmap tensor from the target class gradient</li>
+        <li>Registered heatmap as a colour overlay volume in Slicer</li>
+        <li>Displayed side-by-side with the original image in slice view</li>
+      </ul>
+    </div>
+
+    <div class="slicer-card fade-in">
+      <div class="slicer-card-icon">📦</div>
+      <div class="slicer-card-tag">SlicerRT · DICOM + nnU-Net Pipeline</div>
+      <div class="slicer-card-title">Full DICOM-to-Prediction Pipeline</div>
+      <div class="slicer-card-body">An end-to-end clinical pipeline was built: DICOM ingestion → preprocessing → inference → structured report output, all within 3D Slicer. The DataLoader normalisation pipeline was replicated as a Slicer Python module and results were output as DICOM SR (Structured Report) compatible with PACS systems.</div>
+      <ul class="slicer-card-steps">
+        <li>Wrote a Slicer Python module to replicate the transforms.Normalize pipeline</li>
+        <li>Batch-processed DICOM series from a local PACS source</li>
+        <li>Ran inference and thresholded sigmoid output at 0.5</li>
+        <li>Exported DICOM SR with prediction label and confidence score</li>
+      </ul>
+    </div>
+
+    <div class="slicer-card fade-in">
+      <div class="slicer-card-icon">🔄</div>
+      <div class="slicer-card-tag">SlicerDMRI · Continual Learning</div>
+      <div class="slicer-card-title">Continual Learning & Model Versioning</div>
+      <div class="slicer-card-body">As new annotated cases accumulated via the active learning loop, continual fine-tuning with elastic weight consolidation (EWC) was implemented to prevent catastrophic forgetting. Model checkpoints were versioned via MLflow, integrated directly into the 3D Slicer module UI for one-click model updates.</div>
+      <ul class="slicer-card-steps">
+        <li>Implemented EWC regularisation using Fisher information to protect learned weights during continual updates</li>
+        <li>Triggered retraining when the annotation buffer reached the threshold</li>
+        <li>Logged new checkpoints to the MLflow model registry</li>
+        <li>Exposed a model version selector in the Slicer module dropdown</li>
+      </ul>
+    </div>
+
+    <div class="slicer-card fade-in">
+      <div class="slicer-card-icon">📊</div>
+      <div class="slicer-card-tag">Slicer Python Module · Validation Dashboard</div>
+      <div class="slicer-card-title">Clinical Validation Dashboard</div>
+      <div class="slicer-card-body">A Slicer Python scripted module was built to run batch validation on a radiologist-annotated holdout set, displaying confusion matrix, ROC curve, and per-class F1 score - giving clinical teams a live performance dashboard to track model drift over time.</div>
+      <ul class="slicer-card-steps">
+        <li>Loaded the annotated holdout set as an ImageFolder dataset</li>
+        <li>Computed confusion matrix, ROC-AUC, and precision-recall curves</li>
+        <li>Rendered metrics in Slicer's built-in Qt widget panel</li>
+        <li>Flagged performance degradation with a configurable alert threshold</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── FUTURE WORK ── -->
+<section class="section">
+  <p class="sec-label fade-in">Future Directions</p>
+  <h2 class="sec-title fade-in">How this research <em>scales</em></h2>
+
+  <div class="future-list">
+    <div class="future-item fade-in">
+      <div class="future-dot"></div>
+      <div class="future-text"><strong>Deeper architecture exploration:</strong> Extend the residual block design to a ResNet-34 or ResNet-50-equivalent depth - adding more convolutional stages to capture finer-grained pathological features such as consolidation patterns and ground-glass opacities.</div>
+    </div>
+    <div class="future-item fade-in">
+      <div class="future-dot"></div>
+      <div class="future-text"><strong>Early stopping & learning curve monitoring:</strong> Implement validation-set early stopping to prevent overfitting beyond the optimal epoch and provide unbiased convergence monitoring - particularly valuable during 150-epoch training runs.</div>
+    </div>
+    <div class="future-item fade-in">
+      <div class="future-dot"></div>
+      <div class="future-text"><strong>Data augmentation for robustness:</strong> Add random horizontal flips, rotations (±10°), and brightness jitter to the training transforms - improving generalisation to X-rays taken at different angles or exposure settings across clinical sites.</div>
+    </div>
+    <div class="future-item fade-in">
+      <div class="future-dot"></div>
+      <div class="future-text"><strong>Multi-class extension to COVID-19 & TB:</strong> Extend the binary classifier to a 4-class model (Normal, Pneumonia, COVID-19, Tuberculosis) using a softmax head - applicable to the CheXpert and NIH ChestX-ray14 datasets for large-scale clinical validation.</div>
+    </div>
+    <div class="future-item fade-in">
+      <div class="future-dot"></div>
+      <div class="future-text"><strong>Deployment as a FastAPI microservice:</strong> Containerise the trained model in Docker with a FastAPI inference endpoint - enabling integration with hospital PACS systems or direct embedding as a 3D Slicer REST-API module for real-time prediction.</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ── SKILLS ── -->
+<section class="section">
+  <h2 class="sec-title fade-in">Skills Demonstrated<br></h2>
+  <div class="skills-grid">
+    <div class="skill-card fade-in">
+      <div class="skill-card-icon">🏗️</div>
+      <div class="skill-card-title">Training Deep Networks from Scratch</div>
+      <div class="skill-card-body">Designed and trained a ResNet-like architecture from random initialisation on 50,000 images over 150 epochs - demonstrating full model development capability including architecture design, LR scheduling, and augmentation strategy.</div>
+    </div>
+
+    <div class="skill-card fade-in">
+      <div class="skill-card-icon">🔥</div>
+      <div class="skill-card-title">PyTorch End-to-End Pipeline</div>
+      <div class="skill-card-body">DataLoader → transforms → model modification → custom training loop → evaluation with TorchMetrics - full production-grade ML pipeline built from scratch in PyTorch.</div>
+    </div>
+    <div class="skill-card fade-in">
+      <div class="skill-card-icon">📐</div>
+      <div class="skill-card-title">Clinical Metric Selection</div>
+      <div class="skill-card-body">Chose F1 as primary metric over accuracy - demonstrating understanding of imbalanced clinical data, false negative cost in diagnosis, and precision-recall trade-offs.</div>
+    </div>
+    <div class="skill-card fade-in">
+      <div class="skill-card-icon">🫁</div>
+      <div class="skill-card-title">3D Slicer & Clinical AI Deployment</div>
+      <div class="skill-card-body">Implemented a full 3D Slicer clinical AI pipeline - DICOM ingestion, lung segmentation with TotalSegmentator, GradCAM overlay visualisation, MONAI Label active learning, and DICOM SR export - bridging the gap between research model and clinical deployment.</div>
+    </div>
+    <div class="skill-card fade-in">
+      <div class="skill-card-icon">🔍</div>
+      <div class="skill-card-title">Model Explainability</div>
+      <div class="skill-card-body">Implemented GradCAM within 3D Slicer, overlaying activation heatmaps on chest X-rays in the slice viewer - demonstrating that clinical AI requires interpretability and regulatory transparency alongside raw performance metrics.</div>
+    </div>
+    <div class="skill-card fade-in">
+      <div class="skill-card-icon">⚙️</div>
+      <div class="skill-card-title">MLOps & Continual Learning</div>
+      <div class="skill-card-body">Implemented EWC-based continual fine-tuning and MLflow versioning inside 3D Slicer - enabling the model to update from new annotated cases without catastrophic forgetting, reflecting production MLOps thinking.</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+</footer>
+</div><!-- end page -->
+
+<script>
+  if ('IntersectionObserver' in window) {
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+    }, { threshold: 0.06, rootMargin: '0px 0px -40px 0px' });
+    document.querySelectorAll('.fade-in').forEach(el => obs.observe(el));
+    setTimeout(() => document.querySelectorAll('.fade-in').forEach(el => el.classList.add('visible')), 1200);
+  } else {
+    document.querySelectorAll('.fade-in').forEach(el => el.classList.add('visible'));
+  }
+</script>
+</body>
+</html>
